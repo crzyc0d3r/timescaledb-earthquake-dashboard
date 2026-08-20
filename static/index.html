@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Century of Earthquakes</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:#0b0e14; color:#dce3ec; display:flex; height:100vh; overflow:hidden; }
+  #globe { flex:1; position:relative; }
+  #globe canvas { display:block; }
+  aside { width:320px; padding:18px 20px; background:#11151f; border-left:1px solid #232a38; overflow-y:auto; }
+  h1 { font-size:17px; margin:0 0 4px; }
+  .sub { color:#8b97a8; font-size:12px; margin-bottom:16px; }
+  label { display:block; margin:14px 0 4px; color:#aeb9c9; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  input[type=range] { width:100%; }
+  .val { font-variant-numeric:tabular-nums; color:#7fd1ff; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px; }
+  td { padding:3px 4px; border-bottom:1px solid #1d2432; }
+  td:last-child, td:nth-child(2) { text-align:right; font-variant-numeric:tabular-nums; }
+  #stats { font-size:12.5px; color:#8b97a8; margin-top:14px; }
+  .chart { height:70px; display:flex; align-items:flex-end; gap:1px; margin-top:6px; }
+  .chart div { flex:1; background:#2f6fed; min-height:1px; }
+  .chart div:hover { background:#7fd1ff; }
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<aside>
+  <h1>Century of Earthquakes</h1>
+  <div class="sub" id="mode">loading&hellip;</div>
+
+  <label>Years <span class="val" id="yrLabel"></span></label>
+  <input type="range" id="yrFrom" min="1900" max="2026" value="1900">
+  <input type="range" id="yrTo"   min="1900" max="2026" value="2026">
+
+  <label>Min magnitude <span class="val" id="magLabel">4.0</span></label>
+  <input type="range" id="minMag" min="4" max="9" step="0.1" value="4">
+
+  <label>Yearly activity</label>
+  <div class="chart" id="timeline"></div>
+
+  <label>Busiest regions in window</label>
+  <table id="regions"></table>
+
+  <div id="stats"></div>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const state = { from: 1900, to: 2026, minMag: 4.0 };
+
+// ---------------------------------------------------------------- globe
+const wrap = el('globe');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+camera.position.set(0, 0, 3.2);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+wrap.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const sphere = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 48, 48),
+  new THREE.MeshStandardMaterial({ color: 0x16202e, roughness: 0.95 }));
+scene.add(sphere);
+scene.add(new THREE.LineSegments(
+  new THREE.WireframeGeometry(new THREE.SphereGeometry(1.001, 24, 16)),
+  new THREE.LineBasicMaterial({ color: 0x24405e, transparent: true, opacity: 0.35 })));
+
+let points = null;
+function toXYZ(lat, lon, r) {
+  const phi = (90 - lat) * Math.PI / 180, theta = (lon + 180) * Math.PI / 180;
+  return [-r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta)];
+}
+function setPoints(quakes) {
+  if (points) { scene.remove(points); points.geometry.dispose(); points.material.dispose(); }
+  const pos = new Float32Array(quakes.length * 3);
+  const col = new Float32Array(quakes.length * 3);
+  const c = new THREE.Color();
+  quakes.forEach((q, i) => {
+    const [x, y, z] = toXYZ(q.lat, q.lon, 1.01 + (q.mag - 4) * 0.004);
+    pos.set([x, y, z], i * 3);
+    c.setHSL(Math.max(0, 0.16 - (q.mag - 4) * 0.032), 1.0, 0.55); // yellow -> red
+    col.set([c.r, c.g, c.b], i * 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  points = new THREE.Points(g, new THREE.PointsMaterial({
+    size: 0.018, vertexColors: true, transparent: true, opacity: 0.85, sizeAttenuation: true }));
+  scene.add(points);
+}
+
+function resize() {
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  renderer.setSize(w, h); renderer.setPixelRatio(devicePixelRatio);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+let dragging = false, px = 0, py = 0, vel = 0.0022;
+wrap.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; });
+addEventListener('pointerup', () => dragging = false);
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  scene.rotation.y += (e.clientX - px) * 0.005;
+  scene.rotation.x = Math.max(-1.2, Math.min(1.2, scene.rotation.x + (e.clientY - py) * 0.005));
+  px = e.clientX; py = e.clientY;
+});
+wrap.addEventListener('wheel', e => {
+  camera.position.z = Math.max(1.6, Math.min(6, camera.position.z + e.deltaY * 0.002));
+});
+(function loop() { requestAnimationFrame(loop); if (!dragging) scene.rotation.y += vel; renderer.render(scene, camera); })();
+
+// ------------------------------------------------------------------ data
+async function j(url) { return (await fetch(url)).json(); }
+
+async function refresh() {
+  el('yrLabel').textContent = `${state.from}–${state.to}`;
+  el('magLabel').textContent = state.minMag.toFixed(1);
+  const qs = `year_from=${state.from}&year_to=${state.to}`;
+  const [quakes, regions] = await Promise.all([
+    j(`/api/quakes?${qs}&min_mag=${state.minMag}&limit=4000`),
+    j(`/api/regions?${qs}`),
+  ]);
+  setPoints(quakes);
+  el('regions').innerHTML = regions.map(r =>
+    `<tr><td>${r.region}</td><td>${r.n.toLocaleString()}</td><td>M${r.max_mag.toFixed(1)}</td></tr>`).join('');
+  el('stats').textContent = `${quakes.length.toLocaleString()} events plotted (strongest first).`;
+}
+
+let t = null;
+const debounced = () => { clearTimeout(t); t = setTimeout(refresh, 250); };
+el('yrFrom').oninput = e => { state.from = Math.min(+e.target.value, state.to); debounced(); };
+el('yrTo').oninput = e => { state.to = Math.max(+e.target.value, state.from); debounced(); };
+el('minMag').oninput = e => { state.minMag = +e.target.value; debounced(); };
+
+(async function init() {
+  resize();
+  const s = await j('/api/summary');
+  el('mode').textContent =
+    `${s.n_events.toLocaleString()} events · ${s.year_min}–${s.year_max} · ${s.n_regions} regions · ${s.mode}`;
+  ['yrFrom', 'yrTo'].forEach(id => { el(id).min = s.year_min; el(id).max = s.year_max; });
+  el('yrFrom').value = state.from = s.year_min;
+  el('yrTo').value = state.to = s.year_max;
+  const tl = await j('/api/timeline');
+  const mx = Math.max(...tl.map(d => d.n));
+  el('timeline').innerHTML = tl.map(d =>
+    `<div style="height:${(100 * d.n / mx).toFixed(1)}%" title="${d.year}: ${d.n} events"></div>`).join('');
+  refresh();
+})();
+</script>
+</body>
+</html>
