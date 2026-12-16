@@ -1,11 +1,6 @@
-# timescaledb-earthquake-dashboard
+# TimescaleDB earthquake dashboard
 
-A real-time-style earthquake dashboard — a century of seismic events on an
-interactive 3D globe — used as a working demonstration of **how Postgres
-keeps answering interactive queries at billion-row time-series scale**:
-[TimescaleDB](https://github.com/timescale/timescaledb) hypertables,
-continuous aggregates, and native compression, instead of hand-rolled
-partitioning and cron-refreshed rollup tables.
+Explore a century of earthquake data on an interactive 3D globe. The dashboard uses [TimescaleDB](https://github.com/timescale/timescaledb) hypertables, continuous aggregates and compression to serve time-range queries from PostgreSQL.
 
 ## The problem it demonstrates
 
@@ -29,29 +24,16 @@ shows the difference directly.
 
 | File | Responsibility |
 | --- | --- |
-| `docker-compose.yml` | One-container TimescaleDB (Postgres 16) with a named volume and healthcheck. |
-| `sql/schema.sql` | The whole storage story: `quakes` hypertable, hourly + yearly continuous aggregates, refresh policies, compression policy. |
-| `seed.py` | Data loader: real USGS events (M4+, 1900→today, fetched per-year) or an offline synthetic generator; COPYs into Postgres or writes a CSV. |
-| `app.py` | Flask JSON API (`/api/summary`, `/api/timeline`, `/api/regions`, `/api/quakes`) reading the aggregates; also a zero-database demo mode (`APP_DEMO=1`) that serves the same API from a CSV. |
-| `static/index.html` | Single-file dashboard: Three.js globe with drag/zoom, year-range + magnitude sliders, yearly-activity sparkline, busiest-regions table. |
-| `bench.py` | Best-of-N timings of the two dashboard rollups against the raw hypertable vs the continuous aggregates. |
+| [`docker-compose.yml`](docker-compose.yml) | One-container TimescaleDB (Postgres 16) with a named volume and healthcheck. |
+| [`sql/schema.sql`](sql/schema.sql) | The whole storage story: `quakes` hypertable, hourly + yearly continuous aggregates, refresh policies, compression policy. |
+| [`seed.py`](seed.py) | Data loader: real USGS events (M4+, 1900→today, fetched per-year) or an offline synthetic generator; COPYs into Postgres or writes a CSV. |
+| [`app.py`](app.py) | Flask JSON API (`/api/summary`, `/api/timeline`, `/api/regions`, `/api/quakes`) reading the aggregates; also a zero-database demo mode (`APP_DEMO=1`) that serves the same API from a CSV. |
+| [`static/index.html`](static/index.html) | Single-file dashboard: Three.js globe with drag/zoom, year-range + magnitude sliders, yearly-activity sparkline, busiest-regions table. |
+| [`bench.py`](bench.py) | Best-of-N timings of the two dashboard rollups against the raw hypertable vs the continuous aggregates. |
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    U[USGS FDSN API<br/>or synthetic generator] -->|seed.py COPY| H[(quakes<br/>hypertable)]
-    H -->|refresh policies| CA1[[quakes_hourly<br/>continuous aggregate]]
-    H -->|refresh policies| CA2[[quakes_yearly<br/>continuous aggregate]]
-    H -.->|compression policy<br/>chunks &gt; 1yr| H
-    CA1 --> API[Flask API]
-    CA2 --> API
-    H -->|raw points only| API
-    API --> UI[Three.js globe UI<br/>sliders + region table]
-    H --> B[bench.py<br/>raw vs aggregate timings]
-    CA1 --> B
-    CA2 --> B
-```
+![TimescaleDB earthquake dashboard · Architecture and data flow](docs/architecture.svg)
 
 ## Run it
 
