@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="831" height="695" viewBox="0 0 831 695" role="img" aria-labelledby="title description">
+  <title id="title">TimescaleDB earthquake dashboard · Architecture and data flow</title>
+  <desc id="description">USGS FDSN API or synthetic generator → quakes hypertable (seed.py COPY). quakes hypertable → quakes_hourly continuous aggregate (refresh policies). quakes hypertable → quakes_yearly continuous aggregate (refresh policies). quakes hypertable → quakes hypertable (compression policy chunks &gt; 1yr). quakes_hourly continuous aggregate → Flask API. quakes_yearly continuous aggregate → Flask API. quakes hypertable → Flask API (raw points only). Flask API → Three.js globe UI sliders + region table. quakes hypertable → bench.py raw vs aggregate timings. quakes_hourly continuous aggregate → bench.py raw vs aggregate timings. quakes_yearly continuous aggregate → bench.py raw vs aggregate timings.</desc>
+  <style>
+    svg{--bg:#f8fafc;--outline:#c8d7e6;--surface:#fff;--ink:#102947;--soft:#38516c;--border:#a4b9cf;--inverted:#fff;--slate:#526e8a;--cluster:#eef3f9;--tile:#fff}
+    .blue{color:#255cbd}.green{color:#007569}.violet{color:#6747b3}.amber{color:#aa4d11}.red{color:#af3947}.ink{color:var(--ink)}.gray{color:var(--slate)}
+    .page{fill:var(--bg);stroke:var(--outline);stroke-width:1.8}.panel{fill:var(--cluster);stroke:var(--border);stroke-width:1.5;stroke-dasharray:6 5}
+    .node{fill:var(--surface);stroke:currentColor;stroke-opacity:.62;stroke-width:1.8}
+    text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;text-anchor:middle;font-size:18px;font-weight:600;fill:var(--ink)}
+    .sub{font-size:17px;font-weight:400;fill:var(--soft)}.head{font-size:17px;fill:var(--soft)}.badge{font-size:16px;fill:currentColor}
+    .edge,.glyph{stroke:currentColor;stroke-width:2.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .dash{stroke-dasharray:7 6}.edge-bg{stroke:var(--bg);stroke-width:6;fill:none}.arrow{fill:currentColor;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
+    .well{fill:currentColor;fill-opacity:.10}.pill{fill:var(--tile);stroke:currentColor;stroke-opacity:.36;stroke-width:1.2}
+    .ink .node{fill:var(--ink);stroke:var(--ink)}.ink text{fill:var(--inverted)}.ink use{color:var(--inverted)}.ink .well{fill:var(--inverted);fill-opacity:.15}
+    @media(prefers-color-scheme:dark){
+      svg{--bg:#0e1928;--outline:#344862;--surface:#1a2b41;--ink:#e2efff;--soft:#c4d4e9;--border:#526b88;--inverted:#10213a;--slate:#a3bad2;--cluster:#132235;--tile:#14243a}
+      .blue{color:#94baff}.green{color:#64dfc6}.violet{color:#c4adff}.amber{color:#ffbc7f}.red{color:#ff9eac}
+    }
+  </style>
+  <defs>
+    <g id="i-db" class="glyph"><ellipse cx="24" cy="10" rx="17" ry="6"/><path d="M7 10v28c0 8 34 8 34 0V10M7 24c0 8 34 8 34 0"/></g>
+    <g id="i-grid" class="glyph"><rect x="5" y="5" width="38" height="38" rx="5"/><path d="M5 17h38M5 30h38M18 5v38m13-38v38"/></g>
+    <g id="i-send" class="glyph"><path d="M3 20 44 5 30 44l-9-16ZM21 28 44 5M21 28l-4 12 9-5"/></g>
+    <g id="i-shield" class="glyph"><path d="M24 3 6 10v10q0 15 18 25 18-10 18-25V10zM15 23l6 6 12-13"/></g>
+  </defs>
+  <rect x="1" y="1" width="829" height="693" rx="22" class="page"/>
+  <g transform="translate(26 26)">
+    <g class="gray"><path d="M487.42,76.45 C487.42,97.04 487.42,122.89 487.42,145.36" class="edge-bg"/><path d="M487.42,76.45 C487.42,97.04 487.42,122.89 487.42,145.36" class="edge"/><polygon class="arrow" points="491.03,145.32 487.42,155.62 483.82,145.32"/></g>
+    <g class="gray"><path d="M515.39,236.45 C531.42,257.92 551.73,285.11 569,308.24" class="edge-bg"/><path d="M515.39,236.45 C531.42,257.92 551.73,285.11 569,308.24" class="edge"/><polygon class="arrow" points="571.83,306 575.1,316.41 566.05,310.31"/></g>
+    <g class="gray"><path d="M409.81,236.36 C399.05,243.15 388.57,250.73 379.42,259.01 363.98,272.99 350.18,291.11 339.1,307.97" class="edge-bg"/><path d="M409.81,236.36 C399.05,243.15 388.57,250.73 379.42,259.01 363.98,272.99 350.18,291.11 339.1,307.97" class="edge"/><polygon class="arrow" points="342.19,309.83 333.64,316.61 336.1,305.98"/></g>
+    <g class="violet"><path d="M572.88,183.83 C588.48,185.63 599.42,190.35 599.42,198.01 599.42,203.09 594.6,206.88 586.79,209.38" class="edge-bg"/><path d="M572.88,183.83 C588.48,185.63 599.42,190.35 599.42,198.01 599.42,203.09 594.6,206.88 586.79,209.38" class="edge dash"/><polygon class="arrow" points="587.55,212.91 576.74,211.41 586.12,205.84"/></g>
+    <g class="gray"><path d="M514.41,396.47 C478.52,411.24 437.38,428.17 401.57,442.91" class="edge-bg"/><path d="M514.41,396.47 C478.52,411.24 437.38,428.17 401.57,442.91" class="edge"/><polygon class="arrow" points="403.17,446.15 392.28,446.74 400.43,439.48"/></g>
+    <g class="gray"><path d="M311.42,396.3 C311.42,407.76 311.42,420.52 311.42,432.56" class="edge-bg"/><path d="M311.42,396.3 C311.42,407.76 311.42,420.52 311.42,432.56" class="edge"/><polygon class="arrow" points="315.03,432.51 311.42,442.81 307.82,432.51"/></g>
+    <g class="gray"><path d="M401.97,208.47 C279.17,224.03 62.39,259.48 15.42,320.01 -5.28,346.7 -4.94,369.06 15.42,396.01 40.3,428.93 142.93,452.71 220.42,466.39" class="edge-bg"/><path d="M401.97,208.47 C279.17,224.03 62.39,259.48 15.42,320.01 -5.28,346.7 -4.94,369.06 15.42,396.01 40.3,428.93 142.93,452.71 220.42,466.39" class="edge"/><polygon class="arrow" points="220.67,462.78 230.21,468.08 219.45,469.88"/></g>
+    <g class="gray"><path d="M311.42,515.4 C311.42,526.66 311.42,539.51 311.42,551.82" class="edge-bg"/><path d="M311.42,515.4 C311.42,526.66 311.42,539.51 311.42,551.82" class="edge"/><polygon class="arrow" points="315.03,551.68 311.42,561.98 307.82,551.68"/></g>
+    <g class="gray"><path d="M572.75,206.65 C618.04,214.2 672.61,229.2 713.42,259.01 739.41,277.99 743.39,289.12 752.42,320.01 761.9,352.43 769.38,366.8 752.42,396.01 743.43,411.51 730.38,424.39 715.73,435.02" class="edge-bg"/><path d="M572.75,206.65 C618.04,214.2 672.61,229.2 713.42,259.01 739.41,277.99 743.39,289.12 752.42,320.01 761.9,352.43 769.38,366.8 752.42,396.01 743.43,411.51 730.38,424.39 715.73,435.02" class="edge"/><polygon class="arrow" points="718.07,437.79 707.51,440.53 714.06,431.8"/></g>
+    <g class="gray"><path d="M605.42,396.3 C605.42,406.54 605.42,417.82 605.42,428.7" class="edge-bg"/><path d="M605.42,396.3 C605.42,406.54 605.42,417.82 605.42,428.7" class="edge"/><polygon class="arrow" points="609.03,428.4 605.42,438.7 601.82,428.4"/></g>
+    <g class="gray"><path d="M402.43,396.47 C433.71,409.34 468.96,423.85 501.2,437.12" class="edge-bg"/><path d="M402.43,396.47 C433.71,409.34 468.96,423.85 501.2,437.12" class="edge"/><polygon class="arrow" points="502.55,433.77 510.7,441.03 499.8,440.44"/></g>
+    <g class="ink"><rect class="node" x="352.92" y="0.01" width="269" height="76" rx="14"/><circle class="well" cx="383.92" cy="38.01" r="20"/><use xlink:href="#i-grid" transform="translate(370.72,24.81) scale(.55)"/><text x="508.42" y="32.51" class="main">USGS FDSN API</text><text x="508.42" y="55.51" class="sub">or synthetic generator</text></g>
+    <g class="green"><rect class="node" x="402.42" y="160.01" width="170" height="76" rx="14"/><circle class="well" cx="433.42" cy="198.01" r="20"/><use xlink:href="#i-db" transform="translate(420.22,184.81) scale(.55)"/><text x="508.42" y="192.51" class="main">quakes</text><text x="508.42" y="215.51" class="sub">hypertable</text></g>
+    <g class="violet"><rect class="node" x="471.92" y="320.01" width="267" height="76" rx="14"/><circle class="well" cx="502.92" cy="358.01" r="20"/><use xlink:href="#i-shield" transform="translate(489.72,344.81) scale(.55)"/><text x="626.42" y="352.51" class="main">quakes_hourly</text><text x="626.42" y="375.51" class="sub">continuous aggregate</text></g>
+    <g class="violet"><rect class="node" x="177.92" y="320.01" width="267" height="76" rx="14"/><circle class="well" cx="208.92" cy="358.01" r="20"/><use xlink:href="#i-shield" transform="translate(195.72,344.81) scale(.55)"/><text x="332.42" y="352.51" class="main">quakes_yearly</text><text x="332.42" y="375.51" class="sub">continuous aggregate</text></g>
+    <g class="blue"><rect class="node" x="234.42" y="447.02" width="154" height="68" rx="14"/><circle class="well" cx="265.42" cy="481.02" r="20"/><use xlink:href="#i-send" transform="translate(252.22,467.82) scale(.55)"/><text x="332.42" y="487.02" class="main">Flask API</text></g>
+    <g class="green"><rect class="node" x="181.42" y="566.02" width="260" height="76" rx="14"/><circle class="well" cx="212.42" cy="604.02" r="20"/><use xlink:href="#i-grid" transform="translate(199.22,590.82) scale(.55)"/><text x="332.42" y="598.52" class="main">Three.js globe UI</text><text x="332.42" y="621.52" class="sub">sliders + region table</text></g>
+    <g class="violet"><rect class="node" x="457.92" y="443.02" width="295" height="76" rx="14"/><circle class="well" cx="488.92" cy="481.02" r="20"/><use xlink:href="#i-shield" transform="translate(475.72,467.82) scale(.55)"/><text x="626.42" y="475.52" class="main">bench.py</text><text x="626.42" y="498.52" class="sub">raw vs aggregate timings</text></g>
+    <g class="gray"><rect class="pill" x="491.42" y="103.01" width="129" height="30" rx="10"/><text x="555.92" y="123.61" class="badge">seed.py COPY</text></g>
+    <g class="gray"><rect class="pill" x="564.46" y="263.01" width="139" height="30" rx="10"/><text x="633.96" y="283.61" class="badge">refresh policies</text></g>
+    <g class="gray"><rect class="pill" x="383.42" y="263.01" width="139" height="30" rx="10"/><text x="452.92" y="283.61" class="badge">refresh policies</text></g>
+    <g class="violet"><rect class="pill" x="603.42" y="172.51" width="171" height="51" rx="10"/><text x="688.92" y="193.11" class="badge">compression policy</text><text x="688.92" y="214.11" class="badge">chunks &gt; 1yr</text></g>
+    <g class="gray"><rect class="pill" x="19.42" y="343.01" width="141" height="30" rx="10"/><text x="89.92" y="363.61" class="badge">raw points only</text></g>
+  </g>
+</svg>
